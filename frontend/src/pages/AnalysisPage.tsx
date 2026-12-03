@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
+import { InfoTip } from "../components/InfoTip";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, FileDown, FileSpreadsheet, Play, RefreshCw, ScanSearch } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -72,7 +73,12 @@ function FindingsCard({ id }: { id: string }) {
   return (
     <div className="card">
       <div className="card-header-row">
-        <h2>Resultados del análisis</h2>
+        <h2>
+          Resultados del análisis
+          <InfoTip label="Cómo usar los resultados">
+            Pulsa «Revisar en el PDF» para ver cada hallazgo marcado en el contrato, corregirlo a mano o reprocesarlo con IA. La IA propone y tú decides; el papel de trabajo en Excel recoge el resultado final.
+          </InfoTip>
+        </h2>
         <div className="export-buttons">
           <Link className="btn btn-primary" to={`/analisis/${id}/revision`}>
             <ScanSearch size={16} /> Revisar en el PDF
@@ -95,7 +101,6 @@ function FindingsCard({ id }: { id: string }) {
           </li>
         ))}
       </ul>
-      <p className="hint">Pulsa «Revisar en el PDF» para ver cada hallazgo marcado en el contrato, corregirlo o analizarlo de nuevo con IA.</p>
       <div className="table-tools">
         <button
           type="button"
@@ -191,7 +196,6 @@ function FindingsCard({ id }: { id: string }) {
             </div>
           ))}
         </dl>
-        <p className="hint">La IA propone y tú decides: todo resultado se puede corregir en el PDF. El papel de trabajo en Excel recoge el resultado final.</p>
         <button type="button" className="link-btn" onClick={() => save("export.json", `analisis-${id}.json`)}>
           Descargar datos técnicos (JSON)
         </button>
@@ -270,7 +274,10 @@ export function AnalysisPage() {
               </select>
             </label>
             <fieldset>
-              <legend>Criterios a evaluar <span className="optional">(si no marcas ninguno, se usan todos los activos)</span></legend>
+              <legend>
+                Criterios a evaluar
+                <InfoTip label="Ayuda sobre los criterios">Si no marcas ninguno, se evalúan todos los criterios activos.</InfoTip>
+              </legend>
               {activeRules.length > 0 && (
                 <div className="select-all-row">
                   <label className="inline-check">
@@ -278,7 +285,7 @@ export function AnalysisPage() {
                     <strong>{allMarked ? "Desmarcar todos" : "Marcar todos"}</strong>
                   </label>
                   <span className="hint" aria-live="polite">
-                    {selected.size === 0 ? `Ninguno marcado: se evaluarán los ${activeRules.length}` : `${selected.size} de ${activeRules.length} marcados`}
+                    {selected.size} de {activeRules.length} marcados
                   </span>
                 </div>
               )}

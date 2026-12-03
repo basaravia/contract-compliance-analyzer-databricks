@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Sparkles, ChevronLeft, ChevronRight, Maximize2, MousePointer2, Save, SquareDashed, TextCursorInput, Trash2, ZoomIn, ZoomOut } from "lucide-react";
-import { AiAssistant, certainty } from "./AiAssistant";
-import { AiBadge } from "./AiBadge";
+import { Sparkles, ChevronLeft, ChevronRight, Maximize2, MousePointer2, SquareDashed, TextCursorInput, ZoomIn, ZoomOut } from "lucide-react";
+import { AiAssistant } from "./AiAssistant";
+import { FindingForm } from "./FindingForm";
+import { InfoTip } from "./InfoTip";
 import { PdfPageView, usePdfDocument } from "./PdfPageView";
 import { errorMessage } from "../api/client";
 import { useFindingMutations } from "../api/hooks";
@@ -21,7 +22,7 @@ import {
   type Point,
   type Rect,
 } from "../lib/geometry";
-import { STATUS_LABELS, type AnalysisDetail, type DocumentOut, type Finding, type FindingStatus, type RegionProposal, type Rule } from "../api/types";
+import { SEVERITY_LABELS, type AnalysisDetail, type DocumentOut, type Finding, type FindingValues, type RegionProposal, type Rule } from "../api/types";
 
 type Drag =
   | { type: "create"; start: Point; current: Point }
@@ -78,6 +79,8 @@ export function PdfReview({ analysis, document: doc, rules }: Props) {
   const [newRuleId, setNewRuleId] = useState("");
   const pendingKey = pending ? `${page}-${Math.round(pending.x0)}-${Math.round(pending.y0)}-${Math.round(pending.x1)}-${Math.round(pending.y1)}-${newRuleId}` : "";
   const [error, setError] = useState("");
+  // Texto que hay dentro de la zona recién marcada (sin IA): precarga la evidencia del formulario manual.
+  const [pendingText, setPendingText] = useState<string | null>(null);
 
   const ruleIds = analysis.rule_ids.length ? analysis.rule_ids : rules.map((r) => r.id);
   const ruleName = (id: string) => rules.find((r) => r.id === id)?.name ?? id;
@@ -93,6 +96,21 @@ export function PdfReview({ analysis, document: doc, rules }: Props) {
   // El dibujo lee siempre los últimos valores a través de un ref: el arrastre repinta a 60 fps sin re-render de React.
   const live = useRef({ onPage, selectedId, pending, continuations });
   live.current = { onPage, selectedId, pending, continuations };
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!pending || !canvas) return setPendingText(null);
+    let alive = true;
+    setPendingText(null);
+    mut.regionText
+      .mutateAsync({ page, bbox: pxRectToBboxPt(pending, canvas.width, canvas.height) })
+      .then((r) => alive && setPendingText(r.text))
+      .catch(() => alive && setPendingText(""));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingKey]);
 
   const redraw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -254,11 +272,6 @@ export function PdfReview({ analysis, document: doc, rules }: Props) {
     if (found.length && !found.includes(page)) goTo(found[0]);
   };
 
-  const MODE_HELP: Record<typeof mode, string> = {
-    select: "Haz clic en un recuadro de color para ver el hallazgo. Arrástralo para moverlo o cambia su tamaño por las esquinas.",
-    create: "Dibuja un recuadro sobre el texto que quieres registrar como hallazgo.",
-    text: "Selecciona texto del contrato para copiarlo (Ctrl+C).",
-  };
   const cssWidth = Math.round(fitWidth * zoom);
 
   return (
@@ -314,6 +327,13 @@ export function PdfReview({ analysis, document: doc, rules }: Props) {
               <Icon size={14} /> {label}
             </button>
           ))}
+          <InfoTip label="Ayuda de las herramientas">
+            <strong>Ver hallazgos:</strong> haz clic en un recuadro para ver el hallazgo; arrástralo para moverlo o cambia su tamaño por las esquinas.
+            <br />
+            <strong>Marcar zona:</strong> dibuja un recuadro sobre el texto que quieres registrar como hallazgo.
+            <br />
+            <strong>Copiar texto:</strong> selecciona texto del contrato y cópialo con Ctrl+C.
+          </InfoTip>
         </div>
         <form
           className="toolbar-group"
@@ -329,16 +349,16 @@ export function PdfReview({ analysis, document: doc, rules }: Props) {
           </button>
         </form>
       </div>
-      <p className="hint" role="status">
-        {hits
-          ? hits.length
+      {hits && (
+        <p className="hint" role="status">
+          {hits.length
             ? <>Encontrado en {hits.length === 1 ? "la página" : "las páginas"}:{" "}
                 {hits.map((n) => (
                   <button key={n} type="button" className="link-btn hit" onClick={() => goTo(n)}>{n}</button>
                 ))}</>
-            : "No se encontró ese texto en el contrato."
-          : MODE_HELP[mode]}
-      </p>
+            : "No se encontró ese texto en el contrato."}
+        </p>
+      )}
       {(error || pdfError) && <p className="form-msg error" role="alert">{error || pdfError}</p>}
       <div className="review-body">
         <div className="canvas-wrap" ref={wrapRef}>
@@ -380,47 +400,48 @@ export function PdfReview({ analysis, document: doc, rules }: Props) {
                   ))}
                 </select>
               </label>
-              <AiAssistant
-                key={pendingKey}
-                acceptLabel="Aceptar y guardar el hallazgo"
-                analyze={(instructions, deep) =>
-                  mut.analyze.mutateAsync({ ruleId: newRuleId, page, bbox: pxRectToBboxPt(pending, canvasRef.current!.width, canvasRef.current!.height), instructions, deep })
-                }
-                accept={async (proposal, instructions) => {
-                  const f = await mut.create.mutateAsync({
-                    ruleId: newRuleId,
-                    page,
-                    bbox: pxRectToBboxPt(pending, canvasRef.current!.width, canvasRef.current!.height),
-                    proposal,
-                    instructions,
-                  });
-                  select(f.id);
-                }}
-              />
-              <p className="hint">¿Prefieres registrarlo tú mismo? Guárdalo sin IA y decide el resultado después.</p>
-              <button
-                type="button"
-                className="btn btn-secondary btn-small"
-                disabled={!newRuleId || mut.create.isPending}
-                onClick={() =>
-                  mut.create.mutate(
-                    { ruleId: newRuleId, page, bbox: pxRectToBboxPt(pending, canvasRef.current!.width, canvasRef.current!.height) },
-                    { onSuccess: (f) => select(f.id), onError: (err) => setError(errorMessage(err)) },
-                  )
-                }
-              >
-                Guardar sin IA
-              </button>{" "}
-              <button type="button" className="btn btn-secondary btn-small" onClick={() => setPending(null)}>
-                Cancelar
-              </button>
+              {pendingText === null ? (
+                <p className="loading" role="status">Leyendo el texto del recuadro…</p>
+              ) : (
+                <FindingForm
+                  key={pendingKey}
+                  initial={{ status: "requiere_revision", justification: "", evidence: pendingText, confidence: 0.6, instructions: "" }}
+                  saveLabel="Guardar hallazgo"
+                  saving={mut.create.isPending}
+                  onSave={async (values) => {
+                    try {
+                      const f = await mut.create.mutateAsync({ ruleId: newRuleId, page, bbox: pxRectToBboxPt(pending, canvasRef.current!.width, canvasRef.current!.height), values });
+                      select(f.id);
+                    } catch (err) {
+                      setError(errorMessage(err));
+                    }
+                  }}
+                  onCancel={() => setPending(null)}
+                >
+                  {(useProposal) => (
+                    <details className="ai-details">
+                      <summary>
+                        <Sparkles size={14} aria-hidden="true" /> Asistente de IA <span className="optional">(opcional)</span>
+                      </summary>
+                      <AiAssistant
+                        showTitle={false}
+                        acceptLabel="Usar propuesta"
+                        analyze={(instructions, deep) =>
+                          mut.analyze.mutateAsync({ ruleId: newRuleId, page, bbox: pxRectToBboxPt(pending, canvasRef.current!.width, canvasRef.current!.height), instructions, deep })
+                        }
+                        accept={async (proposal, instructions) => useProposal(proposal, instructions)}
+                      />
+                    </details>
+                  )}
+                </FindingForm>
+              )}
             </div>
           ) : selected ? (
             <FindingDetail
-              key={selected.id + selected.status}
+              key={selected.id + selected.updated_at}
               finding={selected}
               ruleName={ruleName(selected.rule_id)}
-              busy={mut.setStatus.isPending}
+              saving={mut.update.isPending}
               staleBox={stale.has(selected.id)}
               analyze={(instructions, deep) =>
                 mut.analyze.mutateAsync({
@@ -431,20 +452,22 @@ export function PdfReview({ analysis, document: doc, rules }: Props) {
                   deep,
                 })
               }
-              apply={async (proposal, instructions) => {
-                const out = await mut.applyProposal.mutateAsync({ id: selected.id, proposal, instructions });
-                setStale((s) => {
-                  const n = new Set(s);
-                  n.delete(selected.id);
-                  return n;
-                });
-                return out;
+              onSave={async (values) => {
+                try {
+                  await mut.update.mutateAsync({ id: selected.id, values });
+                  setStale((cur) => {
+                    const n = new Set(cur);
+                    n.delete(selected.id);
+                    return n;
+                  });
+                } catch (err) {
+                  setError(errorMessage(err));
+                }
               }}
-              onSave={(status) => mut.setStatus.mutate({ id: selected.id, status }, { onError: (err) => setError(errorMessage(err)) })}
               onDelete={() => remove(selected)}
             />
           ) : (
-            <p className="hint">Selecciona un rectángulo en el PDF, o crea uno nuevo.</p>
+            <p className="hint">Selecciona un recuadro o marca una zona nueva.</p>
           )}
         </aside>
       </div>
@@ -455,38 +478,30 @@ export function PdfReview({ analysis, document: doc, rules }: Props) {
 function FindingDetail(props: {
   finding: Finding;
   ruleName: string;
-  busy: boolean;
-  onSave: (s: FindingStatus) => void;
+  saving: boolean;
+  onSave: (values: FindingValues) => Promise<void>;
   onDelete: () => void;
   staleBox?: boolean;
   analyze: (instructions: string, deep: boolean) => Promise<RegionProposal>;
-  apply: (proposal: RegionProposal, instructions: string) => Promise<unknown>;
 }) {
   const f = props.finding;
   const extraPages = (f.extra_regions ?? []).map((r) => r.page);
-  const [status, setStatus] = useState<FindingStatus>(f.status);
-  const rows: [string, string][] = [
-    ["Criterio", props.ruleName],
-    ["Estado", STATUS_LABELS[f.status]],
-    ["Importancia", f.severity],
-    ["Nivel de certeza", certainty(f.confidence)],
-    ["Manual", f.is_manual ? "Sí" : "No"],
-    ["Editado", f.edited ? "Sí" : "No"],
-    ["Página", f.page != null ? [f.page, ...extraPages.filter((p) => p !== f.page)].join(", ") + (extraPages.length ? " (la cláusula continúa)" : "") : "—"],
-    ["Justificación", f.justification || "—"],
-    ["Texto de evidencia", f.evidence_text || "(sin evidencia extraída)"],
-  ];
+  const pages = [f.page, ...extraPages].filter((p, i, arr): p is number => p != null && arr.indexOf(p) === i);
   return (
     <div>
       <dl className="detail-list">
-        {rows.map(([k, v]) => (
-          <div key={k}>
-            <dt>
-              {k} {k === "Justificación" && !f.is_manual && !f.edited && <AiBadge />}
-            </dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
+        <div>
+          <dt>Criterio</dt>
+          <dd>{props.ruleName}</dd>
+        </div>
+        <div>
+          <dt>Importancia · Página</dt>
+          <dd>
+            {SEVERITY_LABELS[f.severity] ?? f.severity} · {pages.length ? pages.join("–") : "—"}
+            {extraPages.length > 0 && <InfoTip label="Cláusula en varias páginas">La cláusula continúa en otra página: el hallazgo marca todos los tramos.</InfoTip>}
+            {(f.is_manual || f.edited) && <span className="tag">{f.is_manual ? "agregado por ti" : "corregido por ti"}</span>}
+          </dd>
+        </div>
         {f.normative_refs.length > 0 && (
           <div>
             <dt>Referencias normativas</dt>
@@ -503,6 +518,41 @@ function FindingDetail(props: {
           </div>
         )}
       </dl>
+      {props.staleBox && (
+        <div className="notice info" role="status">
+          <p>
+            <strong>Cambiaste el recuadro.</strong> La evidencia se actualizó; revisa el resultado y la justificación.
+          </p>
+        </div>
+      )}
+      <FindingForm
+        initial={{ status: f.status, justification: f.justification, evidence: f.evidence_text ?? "", confidence: f.confidence, instructions: f.ai_instructions ?? "" }}
+        aiOrigin={!f.is_manual && !f.edited}
+        requireChange
+        saveLabel="Guardar cambios"
+        saving={props.saving}
+        onSave={props.onSave}
+        onDelete={props.onDelete}
+      >
+        {(useProposal) =>
+          hasBbox(f) && (
+            <details className="ai-details" open={!!f.ai_instructions || !!props.staleBox}>
+              <summary>
+                <Sparkles size={14} aria-hidden="true" /> Asistente de IA <span className="optional">(opcional)</span>
+              </summary>
+              <AiAssistant
+                reprocess
+                showTitle={false}
+                attention={!!props.staleBox}
+                initialInstructions={f.ai_instructions ?? ""}
+                acceptLabel="Usar propuesta"
+                analyze={props.analyze}
+                accept={async (proposal, instructions) => useProposal(proposal, instructions)}
+              />
+            </details>
+          )
+        }
+      </FindingForm>
       {f.trace && (
         <details className="trace-details">
           <summary>Traza del motor</summary>
@@ -538,47 +588,6 @@ function FindingDetail(props: {
           </dl>
         </details>
       )}
-      {props.staleBox && (
-        <div className="notice info" role="status">
-          <p>
-            <strong>Cambiaste el recuadro.</strong> El texto de evidencia se actualizó, pero el estado y la justificación siguen siendo los de antes.
-            Si quieres actualizarlos, usa el asistente de IA de abajo.
-          </p>
-        </div>
-      )}
-      {hasBbox(f) && (
-        <details className="ai-details" open={!!f.ai_instructions || !!props.staleBox}>
-          <summary>
-            <Sparkles size={14} aria-hidden="true" /> Asistente de IA
-          </summary>
-          <AiAssistant
-            key={f.id + f.updated_at}
-            reprocess
-            showTitle={false}
-            attention={!!props.staleBox}
-            initialInstructions={f.ai_instructions ?? ""}
-            acceptLabel="Aceptar y aplicar al hallazgo"
-            analyze={props.analyze}
-            accept={props.apply}
-          />
-        </details>
-      )}
-      <label>
-        Cambiar estado manualmente
-        <select value={status} onChange={(e) => setStatus(e.target.value as FindingStatus)}>
-          {(Object.keys(STATUS_LABELS) as FindingStatus[]).map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABELS[s]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="button" className="btn btn-secondary btn-small" disabled={props.busy || status === f.status} onClick={() => props.onSave(status)}>
-        <Save size={14} /> Guardar estado
-      </button>{" "}
-      <button type="button" className="btn btn-danger btn-small" onClick={props.onDelete}>
-        <Trash2 size={14} /> Eliminar hallazgo
-      </button>
     </div>
   );
 }

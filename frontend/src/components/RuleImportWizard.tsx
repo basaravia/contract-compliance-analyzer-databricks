@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { InfoTip } from "./InfoTip";
 import { ArrowLeft, ArrowRight, CircleCheck, ClipboardPaste, Download, FileJson, FileSpreadsheet, ListChecks, Upload } from "lucide-react";
 import { Link } from "react-router-dom";
 import { download, errorMessage } from "../api/client";
@@ -64,7 +65,10 @@ export function RuleImportWizard() {
 
   return (
     <div className="card">
-      <h2>Cargar varios criterios a la vez</h2>
+      <h2>
+        Cargar varios criterios a la vez
+        <InfoTip label="Cómo funciona la carga">Sube muchos criterios de una vez. Antes de guardar nada verás una vista previa para corregir lo que haga falta.</InfoTip>
+      </h2>
       <ol className="steps wizard-steps" aria-label="Pasos">
         {STEPS.map((name, i) => (
           <li key={name} className={i < step ? "done" : i === step ? "current" : ""} aria-current={i === step ? "step" : undefined}>
@@ -75,7 +79,6 @@ export function RuleImportWizard() {
 
       {step === 0 && (
         <>
-          <p className="hint">Sube muchos criterios de una vez. Antes de guardar nada verás una vista previa para corregir lo que haga falta.</p>
           <p className="field-title" id="format-title">Elige cómo vas a cargarlos</p>
           <div className="format-cards" role="radiogroup" aria-labelledby="format-title">
             {(
@@ -102,7 +105,12 @@ export function RuleImportWizard() {
             ))}
           </div>
 
-          <p className="field-title">{source === "texto" ? "Escribe o pega los criterios" : "Prepara y sube el archivo"}</p>
+          <p className="field-title">
+            {source === "texto" ? "Escribe o pega los criterios" : "Prepara y sube el archivo"}
+            {source === "texto" && (
+              <InfoTip label="Formato del texto">Un criterio por bloque, separados por una línea con <code>---</code>. Obligatorios: «Regla» y «Descripción».</InfoTip>
+            )}
+          </p>
           {source === "excel" && (
             <ol className="how-steps">
               <li>
@@ -121,15 +129,15 @@ export function RuleImportWizard() {
           )}
           {source === "texto" && (
             <div className="source-panel">
-              <p className="hint">Un criterio por bloque, separados por una línea con <code>---</code>. Obligatorios: «Regla» y «Descripción».</p>
               <details>
-                <summary>Ver un ejemplo</summary>
+                <summary>
+                  Ver un ejemplo
+                </summary>
                 <pre className="example-block">{EXAMPLE}</pre>
               </details>
               <textarea rows={8} aria-label="Texto de criterios" placeholder="Pega aquí los criterios…" value={text} onChange={(e) => setText(e.target.value)} />
             </div>
           )}
-          {source === "json" && <p className="hint source-panel">Elige un archivo JSON con la lista de criterios.</p>}
           {needsFile && (
             <label className={"dropzone" + (file ? " has-file" : "")}>
               <input
@@ -148,7 +156,7 @@ export function RuleImportWizard() {
           <button type="button" className="btn btn-primary" disabled={!ready || preview.isPending} onClick={review}>
             {preview.isPending ? "Revisando…" : <><ListChecks size={16} /> Revisar antes de cargar</>}
           </button>
-          {!ready && <span className="hint"> {needsFile ? "Elige un archivo para continuar." : "Escribe al menos un criterio para continuar."}</span>}
+          {!ready && <InfoTip label="Por qué no puedo continuar">{needsFile ? "Elige un archivo para continuar." : "Escribe al menos un criterio para continuar."}</InfoTip>}
           {message && <p className="form-msg error" role="alert">{message}</p>}
         </>
       )}

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, apiJson, uploadWithProgress } from "./client";
 import type {
+  FindingValues,
   Analysis,
   AnalysisDetail,
   AnalysisProgress,
@@ -8,7 +9,6 @@ import type {
   DocType,
   DocumentOut,
   Finding,
-  FindingStatus,
   RegionProposal,
   Rule,
   RuleInput,
@@ -92,28 +92,36 @@ export function useFindingMutations(analysisId: string) {
         apiJson<Finding>(`/api/findings/${v.id}`, "PATCH", { bbox: v.bbox, recalculate: false }),
       onSuccess: refresh,
     }),
-    setStatus: useMutation({
-      mutationFn: (v: { id: string; status: FindingStatus }) =>
-        apiJson<Finding>(`/api/findings/${v.id}`, "PATCH", { status: v.status, recalculate: false }),
+    /** Guarda los cambios manuales de un hallazgo (estado, justificación, evidencia, certeza). No ejecuta la IA. */
+    update: useMutation({
+      mutationFn: (v: { id: string; values: FindingValues }) =>
+        apiJson<Finding>(`/api/findings/${v.id}`, "PATCH", {
+          status: v.values.status,
+          justification: v.values.justification,
+          evidence_text: v.values.evidence || null,
+          confidence: v.values.confidence,
+          ai_instructions: v.values.instructions.trim() || null,
+          recalculate: false,
+        }),
       onSuccess: refresh,
     }),
+    /** Texto que hay dentro de un recuadro (sin IA), para precargar la evidencia de una anotación nueva. */
+    regionText: useMutation({
+      mutationFn: (v: { page: number; bbox: BBox }) =>
+        apiJson<{ text: string; has_text: boolean }>("/api/findings/region-text", "POST", { analysis_id: analysisId, page: v.page, bbox: v.bbox }),
+    }),
     create: useMutation({
-      mutationFn: (v: { ruleId: string; page: number; bbox: BBox; proposal?: RegionProposal; instructions?: string }) =>
+      mutationFn: (v: { ruleId: string; page: number; bbox: BBox; values: FindingValues }) =>
         apiJson<Finding>("/api/findings", "POST", {
           analysis_id: analysisId,
           rule_id: v.ruleId,
           page: v.page,
           bbox: v.bbox,
-          // Con propuesta de la IA aceptada se guarda su resultado; sin ella queda «Requiere revisión».
-          ...(v.proposal
-            ? {
-                status: v.proposal.status,
-                justification: v.proposal.justification,
-                evidence_text: v.proposal.evidence_text,
-                confidence: v.proposal.confidence,
-              }
-            : {}),
-          ai_instructions: v.instructions?.trim() || null,
+          status: v.values.status,
+          justification: v.values.justification,
+          evidence_text: v.values.evidence || null,
+          confidence: v.values.confidence,
+          ai_instructions: v.values.instructions.trim() || null,
         }),
       onSuccess: refresh,
     }),
@@ -128,18 +136,6 @@ export function useFindingMutations(analysisId: string) {
           instructions: v.instructions.trim(),
           deep: !!v.deep,
         }),
-    }),
-    applyProposal: useMutation({
-      mutationFn: (v: { id: string; proposal: RegionProposal; instructions: string }) =>
-        apiJson<Finding>(`/api/findings/${v.id}`, "PATCH", {
-          status: v.proposal.status,
-          justification: v.proposal.justification,
-          evidence_text: v.proposal.evidence_text,
-          confidence: v.proposal.confidence,
-          ai_instructions: v.instructions.trim() || null,
-          recalculate: false,
-        }),
-      onSuccess: refresh,
     }),
     remove: useMutation({
       mutationFn: (id: string) => api<void>(`/api/findings/${id}`, { method: "DELETE" }),

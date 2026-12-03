@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { InfoTip } from "./InfoTip";
 import { errorMessage } from "../api/client";
 import { useUpdateRule } from "../api/hooks";
 import type { Rule, Severity } from "../api/types";
@@ -162,9 +163,9 @@ export function RuleEditorDialog({ rule, onClose }: { rule: Rule; onClose: () =>
                 <label>
                   Jurisdicción
                   <input type="text" value={rule.jurisdiction} disabled />
+                  <InfoTip label="Ayuda sobre la jurisdicción">La jurisdicción se fija al crear el criterio y no puede modificarse desde este editor.</InfoTip>
                 </label>
               </div>
-              <p className="hint">La jurisdicción se fija al crear el criterio y no puede modificarse desde este editor.</p>
               <ReferenceFields value={draft.references} onChange={(references) => patch({ references })} />
               <div className="switch-field">
                 <button
@@ -195,10 +196,10 @@ export function RuleEditorDialog({ rule, onClose }: { rule: Rule; onClose: () =>
                   setJsonError("");
                 }}
               />
-              <p className="hint">
-                Es el mismo objeto que el formulario. <code>id</code>, <code>jurisdiction</code>, <code>created_by</code>,{" "}
-                <code>created_at</code> y <code>updated_at</code> son informativos y no se envían al guardar.
-              </p>
+              <InfoTip label="Ayuda sobre el JSON">
+                Es el mismo objeto que el formulario. <code>id</code>, <code>jurisdiction</code>, <code>created_by</code>, <code>created_at</code> y{" "}
+                <code>updated_at</code> son informativos y no se envían al guardar.
+              </InfoTip>
               <p className="form-msg error" role="alert">
                 {jsonError}
               </p>

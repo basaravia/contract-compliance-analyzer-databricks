@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { InfoTip } from "./components/InfoTip";
 import { FileText, ListChecks, LogOut, ShieldCheck } from "lucide-react";
 import { NavLink, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { ApiError, apiFetch } from "./api/client";
@@ -32,8 +33,10 @@ function Layout() {
         <div className="topbar-title">
           <h1>
             <ShieldCheck size={22} className="brand-icon" /> Analizador de Cumplimiento Contractual
+            <InfoTip label="Acerca de esta herramienta">
+              Comprueba un contrato contra tus criterios y deja la evidencia marcada en el PDF. La IA propone y tú decides. No constituye asesoría legal.
+            </InfoTip>
           </h1>
-          <p className="subtitle">Comprueba un contrato contra tus criterios, con la evidencia marcada en el PDF. No es asesoría legal.</p>
         </div>
         <div className="topbar-meta">
           {user?.auth_mode === "local" && <span className="badge">modo de desarrollo</span>}

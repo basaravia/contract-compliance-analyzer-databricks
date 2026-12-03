@@ -141,7 +141,7 @@ describe("App", () => {
     });
     mount("/analisis");
     const all = await screen.findByRole("checkbox", { name: "Marcar todos" });
-    expect(screen.getByText(/Ninguno marcado: se evaluarán los 2/)).toBeInTheDocument();
+    expect(screen.getByText("0 de 2 marcados")).toBeInTheDocument();
     await userEvent.click(all);
     expect(screen.getByText("2 de 2 marcados")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Plazo de entrega" })).toBeChecked();

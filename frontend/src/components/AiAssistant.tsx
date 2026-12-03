@@ -3,6 +3,7 @@ import { useState } from "react";
 import { errorMessage } from "../api/client";
 import type { RegionProposal } from "../api/types";
 import { AiBadge } from "./AiBadge";
+import { InfoTip } from "./InfoTip";
 import { ProgressBar } from "./ProgressBar";
 import { StatusPill } from "./StatusPill";
 
@@ -95,12 +96,17 @@ export function AiAssistant({ analyze, accept, acceptLabel, initialInstructions 
         ))}
       </div>
       <label className="inline-check">
-        <input type="checkbox" checked={deep} onChange={(e) => setDeep(e.target.checked)} /> Más contexto: incluir la cláusula completa y las que cita
+        <input type="checkbox" checked={deep} onChange={(e) => setDeep(e.target.checked)} /> Más contexto
+        <InfoTip label="Ayuda sobre más contexto">Además del recuadro, se envía a la IA la cláusula completa que lo contiene y las cláusulas que esta cita.</InfoTip>
       </label>
-      <p className="hint ai-consent">Al pulsar el botón, el texto del recuadro (y el contexto elegido) se envía al modelo de IA. Nada se guarda hasta que aceptes la propuesta.</p>
-      <button type="button" className="btn btn-ai btn-small" disabled={busy} onClick={run}>
-        {busy && !proposal ? "Analizando…" : proposal ? "Analizar de nuevo" : <><Sparkles size={14} /> {idleLabel}</>}
-      </button>
+      <div className="ai-run-row">
+        <button type="button" className="btn btn-ai btn-small" disabled={busy} onClick={run}>
+          {busy && !proposal ? "Analizando…" : proposal ? "Analizar de nuevo" : <><Sparkles size={14} /> {idleLabel}</>}
+        </button>
+        <InfoTip label="Qué se envía a la IA">
+          Al pulsar el botón, el texto del recuadro (y el contexto elegido) se envía al modelo de IA. Nada se guarda: la propuesta solo rellena el formulario para que la revises.
+        </InfoTip>
+      </div>
       {busy && !proposal && (
         <>
           <ProgressBar label="Analizando con IA" />
@@ -111,7 +117,7 @@ export function AiAssistant({ analyze, accept, acceptLabel, initialInstructions 
       {proposal && (
         <div className="proposal" role="status">
           <p className="proposal-title">
-            <AiBadge>Propuesta de la IA</AiBadge> <span className="optional">— revísala antes de aceptarla</span>
+            <AiBadge>Propuesta de la IA</AiBadge>
           </p>
           <p>
             <StatusPill status={proposal.status} /> <span className="hint">Nivel de certeza: {certainty(proposal.confidence)}</span>

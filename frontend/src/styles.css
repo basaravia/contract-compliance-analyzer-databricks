@@ -775,3 +775,38 @@ fieldset { border-color: var(--color-border); border-radius: 8px; }
 .ai-box textarea { min-height: 4.5rem; }
 .side-panel select, .detail-list + label select { min-height: 38px; padding: 0.35rem 0.6rem; font: inherit; color: var(--color-text); background: #fff; border: 1px solid #cfdcd3; border-radius: 8px; }
 .side-panel > div > label { display: block; margin: 0.8rem 0 0.4rem; font-size: 0.82rem; font-weight: 500; color: var(--color-muted); }
+
+/* ------------------------------------------------------------------------
+ * Botones de información (la ayuda va en una burbuja, no en párrafos)
+ * ---------------------------------------------------------------------- */
+.info-tip { display: inline-flex; vertical-align: middle; margin-left: 0.3rem; }
+.info-tip-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; cursor: help;
+  background: transparent; border: 0; border-radius: 50%; color: var(--color-muted);
+}
+.info-tip-btn:hover, .info-tip-btn[aria-expanded="true"] { color: var(--color-primary-dark); background: #dcfce7; }
+.info-pop {
+  position: fixed; z-index: 300; width: 280px; padding: 0.7rem 0.85rem; text-align: left; white-space: normal;
+  font-size: 0.82rem; font-weight: 400; line-height: 1.45; color: #fff; background: #1f2d26; border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+}
+.info-pop code { background: rgba(255, 255, 255, 0.15); color: #fff; padding: 0 0.25rem; border-radius: 4px; }
+h2 .info-tip, h1 .info-tip, legend .info-tip, .field-title .info-tip { margin-left: 0.15rem; }
+.label-line { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.ai-run-row { display: flex; align-items: center; gap: 0.2rem; margin-top: 0.3rem; }
+
+/* Formulario manual del hallazgo */
+.finding-form .field { display: block; margin: 0 0 0.7rem; }
+.finding-form label { font-size: 0.82rem; font-weight: 500; color: var(--color-muted); }
+.finding-form label.field { display: block; margin: 0 0 0.7rem; font-size: 0.82rem; font-weight: 500; color: var(--color-muted); }
+.finding-form textarea, .finding-form select {
+  display: block; width: 100%; margin-top: 0.25rem; padding: 0.5rem 0.65rem; font: inherit; font-size: 0.9rem; color: var(--color-text);
+  background: #fff; border: 1px solid #cfdcd3; border-radius: 8px;
+}
+.finding-form textarea { resize: vertical; line-height: 1.45; }
+.finding-form select { min-height: 38px; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.9rem 0 0.4rem; }
+.side-panel h4 { margin: 0.2rem 0 0.6rem; }
+.label-line { gap: 0.2rem; }
+.label-line .info-tip { margin-left: 0; }
+.finding-form .label-line label { margin: 0; }

@@ -176,3 +176,12 @@ export interface RulePreview {
   rules: RuleInput[];
   errors: { ref: string; error: string }[];
 }
+
+/** Valores que la persona completa o corrige a mano en un hallazgo (con o sin ayuda de la IA). */
+export interface FindingValues {
+  status: FindingStatus;
+  justification: string;
+  evidence: string;
+  confidence: number;
+  instructions: string;
+}
