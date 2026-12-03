@@ -126,3 +126,17 @@ def test_un_recuadro_nuevo_dibujado_a_mano_no_ejecuta_la_ia_al_guardarse_ni_al_m
     moved = client.patch(f"/api/findings/{created.json()['id']}", json={"bbox": {"x0": 60, "y0": 120, "x1": 320, "y1": 150}})
     assert moved.status_code == 200, moved.text
     assert moved.json()["status"] == "requiere_revision"
+
+
+def test_texto_de_un_recuadro_se_obtiene_sin_ia_para_llenar_la_anotacion_manual(client, monkeypatch):  # noqa: F811
+    import app.analysis_engine as engine
+
+    r = client.post("/api/documents", data={"doc_type": "contrato"}, files={"file": ("c.pdf", _contract_with_cross_page_clause(), "application/pdf")})
+    client.post("/api/rules/import", json=RULE)
+    an = client.post("/api/analyses", json={"contract_document_id": r.json()["id"]}).json()
+    monkeypatch.setattr(engine, "get_rule_evaluator", lambda: (_ for _ in ()).throw(AssertionError("sin IA")))
+    ok = client.post("/api/findings/region-text", json={"analysis_id": an["id"], "page": 1, "bbox": {"x0": 60, "y0": 108, "x1": 300, "y1": 140}})
+    assert ok.status_code == 200 and ok.json()["has_text"] and "OBJETO" in ok.json()["text"]
+    vacio = client.post("/api/findings/region-text", json={"analysis_id": an["id"], "page": 1, "bbox": {"x0": 10, "y0": 780, "x1": 40, "y1": 790}})
+    assert vacio.json() == {"text": "", "has_text": False}
+    assert client.post("/api/findings/region-text", json={"analysis_id": an["id"], "page": 9, "bbox": {"x0": 0, "y0": 0, "x1": 5, "y1": 5}}).status_code == 400

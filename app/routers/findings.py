@@ -13,7 +13,9 @@ from app.auth import CurrentUser, get_current_user
 from app.db import get_db
 from app.models import Analysis, Document, Finding, Rule
 from app.pdf.coords import BBoxPoints
-from app.schemas import FindingCreate, FindingOut, FindingUpdate, RegionAnalyzeIn, RegionProposalOut
+from app.pdf.extract import extract_text_in_bbox
+from app.schemas import FindingCreate, FindingOut, FindingUpdate, RegionAnalyzeIn, RegionProposalOut, RegionTextIn, RegionTextOut
+from app.security import resolve_upload_path
 
 logger = logging.getLogger(__name__)
 _ai_slots = threading.BoundedSemaphore(3)
@@ -38,6 +40,24 @@ def _get_analysis_and_rule(db: Session, finding: Finding) -> tuple[Analysis, Doc
     if rule is None:
         raise HTTPException(status_code=404, detail="La regla asociada ya no existe")
     return analysis, document, rule
+
+
+@router.post("/region-text", response_model=RegionTextOut)
+def region_text(
+    payload: RegionTextIn, db: Session = Depends(get_db), user: CurrentUser = Depends(get_current_user)
+) -> RegionTextOut:
+    """Texto nativo que hay dentro de un recuadro. No usa IA y no guarda nada."""
+    analysis = db.get(Analysis, payload.analysis_id)
+    if analysis is None:
+        raise HTTPException(status_code=404, detail="Análisis no encontrado")
+    document = db.get(Document, analysis.contract_document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="El documento del contrato ya no existe")
+    if payload.page > document.page_count:
+        raise HTTPException(status_code=400, detail="La página indicada excede el número de páginas del documento")
+    b = payload.bbox
+    text = extract_text_in_bbox(str(resolve_upload_path(document.stored_filename)), payload.page, BBoxPoints(b.x0, b.y0, b.x1, b.y1))
+    return RegionTextOut(text=text[:8000], has_text=bool(text))
 
 
 @router.post("/analyze", response_model=RegionProposalOut)

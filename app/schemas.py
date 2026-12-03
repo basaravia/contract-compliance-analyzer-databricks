@@ -384,6 +384,19 @@ class FindingCreate(BaseModel):
     ai_instructions: str | None = Field(default=None, max_length=1000)
 
 
+class RegionTextIn(BaseModel):
+    """Pide el texto que hay dentro de un recuadro (sin IA), p. ej. para precargar la evidencia de una anotación manual."""
+
+    analysis_id: str
+    page: int = Field(..., ge=1)
+    bbox: BBox
+
+
+class RegionTextOut(BaseModel):
+    text: str
+    has_text: bool
+
+
 class RegionAnalyzeIn(BaseModel):
     """Pide a la IA evaluar un recuadro del contrato contra una regla, sin guardar nada todavía."""
 
